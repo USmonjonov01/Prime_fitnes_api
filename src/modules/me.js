@@ -22,6 +22,7 @@ router.get("/dashboard", async (req, res) => {
     subs.filter((s) => stateOf(s, now) === "active").sort((a, b) => a.endDate - b.endDate)[0] ?? subs[0] ?? null
 
   res.json({
+    profile: { phone_verified: Boolean(req.user.phoneVerifiedAt), telegram_linked: Boolean(req.user.telegramId) },
     abonement: current
       ? {
           name: current.plan.name,

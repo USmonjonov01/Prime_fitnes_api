@@ -6,6 +6,7 @@ import { validate } from "../middleware/validate.js"
 import { AppError, conflict, forbidden, notFound } from "../utils/errors.js"
 import { DAY_MS, endOfDay } from "../utils/time.js"
 import { logActivity } from "../utils/activity.js"
+import { effectivePrice } from "../utils/planPricing.js"
 
 const router = Router()
 router.use(authenticate)
@@ -36,12 +37,13 @@ router.post(
     const plan = await prisma.plan.findFirst({ where: { id: plan_id, active: true } })
     if (!plan) throw new AppError(400, "BAD_PLAN", "Bunday abonement turi yo'q")
 
-    if (price !== undefined && price !== plan.price && req.user.role !== "OWNER") {
+    const sellPrice = effectivePrice(plan) // amaldagi chegirma hisobga olinadi
+    if (price !== undefined && price !== sellPrice && req.user.role !== "OWNER") {
       throw forbidden("Narxni faqat zal egasi o'zgartira oladi")
     }
 
     const now = new Date()
-    const endDate = plan.id === "day" ? endOfDay(now) : new Date(now.getTime() + plan.validDays * DAY_MS)
+    const endDate = plan.months === null ? endOfDay(now) : new Date(now.getTime() + plan.validDays * DAY_MS)
 
     const sub = await prisma.subscription.create({
       data: {
@@ -49,7 +51,7 @@ router.post(
         planId: plan.id,
         startDate: now,
         endDate,
-        price: price ?? plan.price,
+        price: price ?? sellPrice,
         visitTotal: plan.visitTotal,
         soldById: req.user.id,
       },

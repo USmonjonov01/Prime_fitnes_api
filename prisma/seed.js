@@ -6,12 +6,15 @@ import { PrismaClient } from "@prisma/client"
 
 const prisma = new PrismaClient()
 
+const ACCESS = "Zalning barcha jihozlaridan foydalanish"
+const VISITS = "Oyiga 15 marta kelish mumkin (kun ora)"
+
 const PLANS = [
-  { id: "day", name: "Bir kunlik", months: null, price: 25000, visitTotal: 1, validDays: 1, sortOrder: 1 },
-  { id: "month", name: "1 oylik", months: 1, price: 250000, visitTotal: 15, validDays: 45, sortOrder: 2 },
-  { id: "quarter", name: "3 oylik", months: 3, price: 700000, visitTotal: 45, validDays: 135, sortOrder: 3 },
-  { id: "half", name: "6 oylik", months: 6, price: 1300000, visitTotal: 90, validDays: 270, sortOrder: 4 },
-  { id: "year", name: "1 yillik", months: 12, price: 2500000, visitTotal: 180, validDays: 540, sortOrder: 5 },
+  { id: "day", name: "Bir kunlik", months: null, price: 25000, visitTotal: 1, validDays: 1, sortOrder: 1, note: "Bir marta kirish", includes: [ACCESS, "Kirgan kuni davomida amal qiladi"] },
+  { id: "month", name: "1 oylik", months: 1, price: 250000, visitTotal: 15, validDays: 45, sortOrder: 2, note: "Bir oy uchun", includes: [ACCESS, VISITS], featured: true },
+  { id: "quarter", name: "3 oylik", months: 3, price: 700000, visitTotal: 45, validDays: 135, sortOrder: 3, note: "Uch oy uchun", includes: [ACCESS, VISITS] },
+  { id: "half", name: "6 oylik", months: 6, price: 1300000, visitTotal: 90, validDays: 270, sortOrder: 4, note: "Olti oy uchun", includes: [ACCESS, VISITS] },
+  { id: "year", name: "1 yillik", months: 12, price: 2500000, visitTotal: 180, validDays: 540, sortOrder: 5, note: "Bir yil uchun", includes: [ACCESS, VISITS] },
 ]
 
 for (const p of PLANS) {

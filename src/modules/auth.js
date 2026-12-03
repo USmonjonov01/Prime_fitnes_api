@@ -5,6 +5,7 @@ import rateLimit from "express-rate-limit"
 import { z } from "zod"
 import { prisma } from "../db.js"
 import { env, isProd, corsOrigins } from "../config.js"
+import { verifyInitData } from "../utils/telegram.js"
 import { signAccess, authenticateLoose } from "../middleware/auth.js"
 import { validate } from "../middleware/validate.js"
 import { AppError, forbidden, unauthorized } from "../utils/errors.js"
@@ -53,9 +54,15 @@ const loginLimiter = rateLimit({
 router.post(
   "/login",
   loginLimiter,
-  validate({ body: z.object({ login: z.string().trim().min(1).max(40), password: z.string().min(1).max(200) }) }),
+  validate({
+    body: z.object({
+      login: z.string().trim().min(1).max(40),
+      password: z.string().min(1).max(200),
+      init_data: z.string().max(4096).optional(), // faqat Telegram mini ilovadan: akkauntni Telegram bilan bog'lash uchun
+    }),
+  }),
   async (req, res) => {
-    const { login, password } = req.valid.body
+    const { login, password, init_data } = req.valid.body
 
     const where = looksLikePhone(login)
       ? { phone: normalizePhone(login) ?? "-" }
@@ -86,6 +93,51 @@ router.post(
     if (user.failedLogins || user.lockedUntil) {
       await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } })
     }
+    // Mini ilovada parol bilan kirildi: parol ham, Telegram imzosi ham to'g'ri. Endi keyingi safar parolsiz kiradi.
+    // Raqam tasdiqlanmaydi (u faqat botda kontakt yuborilganda tasdiqlanadi). Telegram akkaunt boshqa foydalanuvchiga bog'langan bo'lsa tegilmaydi.
+    if (init_data && env.TELEGRAM_BOT_TOKEN && !user.telegramId) {
+      const tg = verifyInitData(init_data, env.TELEGRAM_BOT_TOKEN)
+      if (tg.ok) {
+        const taken = await prisma.user.findUnique({ where: { telegramId: tg.telegramId }, select: { id: true } })
+        if (!taken) await prisma.user.update({ where: { id: user.id }, data: { telegramId: tg.telegramId, telegramLinkedAt: new Date() } })
+      }
+    }
+    res.json(await issueTokens(res, user, req))
+  },
+)
+
+/* ------------------------------ POST /auth/telegram ------------------------------ */
+// Mini ilovada parolsiz kirish: Telegram imzolangan initData yuboradi, biz imzoni tekshirib, shu Telegram akkauntga
+// bog'langan foydalanuvchini topamiz (bog'lash botda raqamni tasdiqlaganda bo'ladi). Mijoz ham, xodim ham, ega ham kira oladi.
+// Brauzerda cookie lar (uchinchi tomon) ba'zan bloklanadi, shuning uchun mini ilova sessiyani shu endpoint orqali yangilab turadi.
+// Imzoni taxmin qilib bo'lmaydi (HMAC), shuning uchun parol kabi qattiq chegara kerak emas. Lekin mini ilova sessiyani
+// har ~15 daqiqada shu yerdan yangilaydi: zal Wi-Fi tarmog'idagi ko'p odam bir IP dan keladi, ularni to'smaslik kerak.
+const telegramLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, _res, next) => next(new AppError(429, "RATE_LIMIT", "Urinishlar juda ko'p. Birozdan keyin urinib ko'ring.")),
+})
+
+router.post(
+  "/telegram",
+  telegramLimiter,
+  validate({ body: z.object({ init_data: z.string().min(20).max(4096) }) }),
+  async (req, res) => {
+    if (!env.TELEGRAM_BOT_TOKEN) throw new AppError(503, "TELEGRAM_OFF", "Telegram orqali kirish yoqilmagan")
+
+    const checked = verifyInitData(req.valid.body.init_data, env.TELEGRAM_BOT_TOKEN)
+    if (!checked.ok) {
+      throw unauthorized(checked.reason === "expired" ? "Ilovani yopib, qayta oching" : "Telegram ma'lumoti tasdiqlanmadi", "TELEGRAM_INVALID")
+    }
+
+    const user = await prisma.user.findUnique({ where: { telegramId: checked.telegramId } })
+    if (!user) {
+      throw new AppError(404, "TELEGRAM_NOT_LINKED", "Telegram hisobingiz hali tizimga bog'lanmagan. Botda raqamingizni yuboring yoki parol bilan kiring.")
+    }
+    if (user.status !== "ACTIVE") throw forbidden("Hisobingiz faol emas. Administratorga murojaat qiling.", "ACCOUNT_INACTIVE")
+
     res.json(await issueTokens(res, user, req))
   },
 )

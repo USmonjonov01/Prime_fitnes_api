@@ -18,6 +18,7 @@ export const customerOut = (u) => ({
   ...publicUser(u),
   status: STATUS[u.status],
   phone_verified: Boolean(u.phoneVerifiedAt),
+  telegram_linked: Boolean(u.telegramId),
   created_at: u.createdAt,
 })
 

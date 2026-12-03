@@ -99,6 +99,16 @@ router.patch(
   },
 )
 
+/* POST /customers/:id/telegram/unlink: noto'g'ri odam bog'langan yoki mijoz telefonini yo'qotgan bo'lsa.
+   Bog'lanish ham, "raqam tasdiqlangan" belgisi ham olib tashlanadi (tasdiqlash o'sha Telegram akkauntga tegishli edi). */
+router.post("/:id/telegram/unlink", validate({ params: idParams }), async (req, res) => {
+  const found = await prisma.user.findFirst({ where: { id: req.valid.params.id, role: "CUSTOMER" } })
+  if (!found) throw notFound("Mijoz topilmadi")
+  await prisma.user.update({ where: { id: found.id }, data: { telegramId: null, telegramLinkedAt: null, phoneVerifiedAt: null } })
+  await prisma.refreshToken.updateMany({ where: { userId: found.id, revokedAt: null }, data: { revokedAt: new Date() } })
+  res.status(204).end()
+})
+
 /* POST /customers/:id/reset-password: "Parolni unutdim" (Login sahifasida administratorga ayting deyilgan) */
 router.post("/:id/reset-password", validate({ params: idParams }), async (req, res) => {
   const found = await prisma.user.findFirst({ where: { id: req.valid.params.id, role: "CUSTOMER" } })

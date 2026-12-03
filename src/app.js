@@ -18,6 +18,7 @@ import expenses from "./modules/expenses.js"
 import me from "./modules/me.js"
 import activity from "./modules/activity.js"
 import phoneVerification from "./modules/phoneVerification.js"
+import telegram from "./modules/telegram.js"
 
 export const app = express()
 
@@ -30,6 +31,7 @@ app.use(cors({
 }))
 app.use(express.json({ limit: "50kb" }))
 app.use(cookieParser())
+app.use("/api/telegram", telegram) // umumiy rate limit dan oldin: so'rovlar Telegram serverlaridan keladi
 app.use(rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false })) // umumiy: daqiqada 120 so'rov
 
 app.get("/health", async (_req, res) => {
