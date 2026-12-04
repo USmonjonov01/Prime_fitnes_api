@@ -8,7 +8,11 @@ export function createTelegramRouter({ bot, secret }) {
 
   router.post("/webhook", async (req, res) => {
     if (!bot) return res.status(404).end()
-    if (!safeEqual(req.get("x-telegram-bot-api-secret-token"), secret)) return res.status(401).end()
+    if (!safeEqual(req.get("x-telegram-bot-api-secret-token"), secret)) {
+      // Eng ko'p uchraydigan sabab: Render dagi TELEGRAM_WEBHOOK_SECRET setWebhook da berilgani bilan bir xil emas.
+      console.warn("[telegram] webhook rad etildi: maxfiy kalit mos kelmadi (401)")
+      return res.status(401).end()
+    }
 
     try {
       await bot.handleUpdate(req.body)

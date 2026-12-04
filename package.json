@@ -16,6 +16,7 @@
     "db:studio": "prisma studio",
     "postinstall": "prisma generate",
     "telegram:setup": "node scripts/telegram-setup.js",
+    "telegram:info": "node scripts/telegram-info.js",
     "test": "node --test"
   },
   "dependencies": {

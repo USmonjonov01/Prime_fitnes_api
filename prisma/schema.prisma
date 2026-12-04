@@ -71,6 +71,11 @@ model Plan {
   validDays     Int
   active        Boolean        @default(true)
   sortOrder     Int            @default(0)
+  note          String?
+  includes      String[]       @default([])
+  featured      Boolean        @default(false)
+  discountPrice Int?
+  discountUntil DateTime?
   subscriptions Subscription[]
 }
 
@@ -181,4 +186,4 @@ model PhoneVerification {
 
   @@index([userId, createdAt])
   @@index([createdAt])
-}
+} 
