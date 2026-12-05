@@ -34,7 +34,8 @@ app.use(cookieParser())
 app.use("/api/telegram", telegram) // umumiy rate limit dan oldin: so'rovlar Telegram serverlaridan keladi
 app.use(rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false })) // umumiy: daqiqada 120 so'rov
 
-app.get("/health", async (_req, res) => {
+app.get("/health", async (req, res) => {
+  console.log("[ip]", req.ip, "XFF:", req.get("x-forwarded-for"))
   await prisma.$queryRaw`SELECT 1`
   res.json({ ok: true })
 })
