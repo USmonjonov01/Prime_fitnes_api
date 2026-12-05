@@ -1,6 +1,6 @@
 # Prime Fit API
 
-Node.js + Express 5 + Prisma + PostgreSQL (Neon). JWT (access) + httpOnly cookie (refresh).
+Node.js + Express 5 + Prisma + PostgreSQL (Supabase). JWT (access) + httpOnly cookie (refresh).
 
 ## Ishga tushirish
 
