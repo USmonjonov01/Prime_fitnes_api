@@ -48,7 +48,7 @@ router.post("/:id/reset-password", validate({ params: idParams }), async (req, r
   if (!found) throw notFound("Xodim topilmadi")
   if (found.id === req.user.id) throw forbidden()
   const password = tempPassword()
-  await prisma.user.update({ where: { id: found.id }, data: { passwordHash: await hashPassword(password), mustChangePassword: true, failedLogins: 0, lockedUntil: null } })
+  await prisma.user.update({ where: { id: found.id }, data: { passwordHash: await hashPassword(password), mustChangePassword: true, failedLogins: 0, lockedUntil: null, telegramId: null, telegramLinkedAt: null } })
   await prisma.refreshToken.updateMany({ where: { userId: found.id, revokedAt: null }, data: { revokedAt: new Date() } })
   res.json({ temporary_password: password })
 })

@@ -17,7 +17,7 @@ const router = Router()
 const COOKIE = "pf_refresh"
 const MAX_FAILED = 5
 const LOCK_MIN = 15
-const DUMMY_HASH = bcrypt.hashSync("dummy-password-for-timing", 10) // login topilmasa ham bcrypt vaqti ketadi: foydalanuvchi bor-yo'qligi vaqtdan bilinmaydi
+const DUMMY_HASH = bcrypt.hashSync("dummy-password-for-timing", 12) // login topilmasa ham bcrypt vaqti ketadi: foydalanuvchi bor-yo'qligi vaqtdan bilinmaydi
 
 export const hashPassword = (plain) => bcrypt.hash(plain, 12)
 const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex")
@@ -189,7 +189,7 @@ router.post(
   validate({
     body: z.object({
       current_password: z.string().max(200).optional(),
-      new_password: z.string().trim().min(MIN_PASSWORD, `Parol kamida ${MIN_PASSWORD} ta belgi bo'lsin`).max(72),
+      new_password: z.string().min(MIN_PASSWORD, `Parol kamida ${MIN_PASSWORD} ta belgi bo'lsin`).max(72),
     }),
   }),
   async (req, res) => {
