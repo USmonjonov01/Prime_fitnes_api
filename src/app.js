@@ -22,7 +22,7 @@ import telegram from "./modules/telegram.js"
 
 export const app = express()
 
-app.set("trust proxy", 1) // Render/Railway/Fly proxy orqasida: rate limit haqiqiy IP bo'yicha ishlaydi
+app.set("trust proxy", 3) // Render/Railway/Fly proxy orqasida: rate limit haqiqiy IP bo'yicha ishlaydi
 app.disable("x-powered-by")
 app.use(helmet())
 app.use(cors({
@@ -34,8 +34,7 @@ app.use(cookieParser())
 app.use("/api/telegram", telegram) // umumiy rate limit dan oldin: so'rovlar Telegram serverlaridan keladi
 app.use(rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false })) // umumiy: daqiqada 120 so'rov
 
-app.get("/health", async (req, res) => {
-  console.log("[ip]", req.ip, "XFF:", req.get("x-forwarded-for"))
+app.get("/health", async (_req, res) => {
   await prisma.$queryRaw`SELECT 1`
   res.json({ ok: true })
 })
