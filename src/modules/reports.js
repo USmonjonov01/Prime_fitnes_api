@@ -18,7 +18,7 @@ router.get("/", validate({ query: z.object({ months: z.coerce.number().int().min
 
   const [plans, sales, expenses, visits, customerCount, expenseCount] = await Promise.all([
     prisma.plan.findMany({ orderBy: { sortOrder: "asc" } }),
-    prisma.subscription.findMany({ where: { createdAt: { gte: from } }, select: { createdAt: true, price: true, planId: true } }),
+    prisma.subscription.findMany({ where: { createdAt: { gte: from }, imported: false }, select: { createdAt: true, price: true, planId: true } }),
     prisma.expense.findMany({ where: { date: { gte: from } }, select: { date: true, amount: true } }),
     prisma.visit.findMany({ where: { createdAt: { gte: from } }, select: { createdAt: true } }),
     prisma.user.count({ where: { role: "CUSTOMER" } }),

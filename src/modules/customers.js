@@ -4,11 +4,12 @@ import { z } from "zod"
 import { prisma } from "../db.js"
 import { authenticate, staffOnly } from "../middleware/auth.js"
 import { validate } from "../middleware/validate.js"
-import { conflict, notFound } from "../utils/errors.js"
+import { AppError, conflict, forbidden, notFound } from "../utils/errors.js"
 import { normalizePhone } from "../utils/phone.js"
 import { customerOut, statusOut, subscriptionOut } from "../utils/serialize.js"
 import { logActivity } from "../utils/activity.js"
 import { hashPassword } from "./auth.js"
+import { DAY_MS } from "../utils/time.js"
 
 const router = Router()
 router.use(authenticate, staffOnly)
@@ -58,29 +59,74 @@ router.get("/:id", validate({ params: idParams }), async (req, res) => {
   res.json(row(u, await visitCounts([u.id]), req.user.role === "OWNER"))
 })
 
-/* POST /customers: yangi mijoz. Kod avtomatik (001, 002...), vaqtinchalik parol javobda BIR MARTA qaytadi. */
+// Avvaldan zalda bor mijoz: ega hozirgi abonement holatini qo'lda kiritadi (necha marta kelgan, necha marta qoldi, necha kun qoldi)
+const existingSchema = z.object({
+  plan_id: z.string().min(1),
+  visit_used: z.number().int().min(0).max(1000),
+  visit_left: z.number().int().min(1).max(1000),
+  days_left: z.number().int().min(1).max(730),
+})
+
+/* POST /customers: yangi mijoz. Kod avtomatik (001, 002...), vaqtinchalik parol javobda BIR MARTA qaytadi.
+   existing berilsa (faqat ega): mijoz bilan birga uning hozirgi abonementi ham yaratiladi (imported=true: pul olinmaydi, daromadga kirmaydi). */
 router.post(
   "/",
-  validate({ body: z.object({ full_name: z.string().trim().min(2).max(80), phone_number: phoneField }) }),
+  validate({ body: z.object({ full_name: z.string().trim().min(2).max(80), phone_number: phoneField, existing: existingSchema.optional() }) }),
   async (req, res) => {
-    const { full_name, phone_number } = req.valid.body
+    const { full_name, phone_number, existing } = req.valid.body
+    if (existing && req.user.role !== "OWNER") throw forbidden("Avvaldan bor mijozni faqat zal egasi qo'sha oladi")
     if (await prisma.user.findUnique({ where: { phone: phone_number } })) throw conflict("Bu telefon raqami bilan mijoz bor")
+
+    let plan = null
+    if (existing) {
+      plan = await prisma.plan.findUnique({ where: { id: existing.plan_id } }) // arxivdagi turni ham tanlash mumkin: eski mijozda shunday abonement bo'lishi mumkin
+      if (!plan) throw new AppError(400, "BAD_PLAN", "Bunday abonement turi yo'q")
+    }
 
     const password = tempPassword()
     const passwordHash = await hashPassword(password)
 
-    const user = await prisma.$transaction(async (tx) => {
+    const { user, sub } = await prisma.$transaction(async (tx) => {
       const counter = await tx.counter.upsert({
         where: { name: "customer_code" },
         update: { value: { increment: 1 } },
         create: { name: "customer_code", value: 1 },
       })
-      return tx.user.create({
+      const user = await tx.user.create({
         data: { role: "CUSTOMER", fullName: full_name, phone: phone_number, code: String(counter.value).padStart(3, "0"), passwordHash, mustChangePassword: true },
       })
+      let sub = null
+      if (existing) {
+        const now = new Date()
+        const endDate = new Date(now.getTime() + existing.days_left * DAY_MS) // daysLeftOf shu sonni qaytaradi
+        const startDate = new Date(Math.min(now.getTime(), endDate.getTime() - plan.validDays * DAY_MS))
+        sub = await tx.subscription.create({
+          data: {
+            userId: user.id,
+            planId: plan.id,
+            startDate,
+            endDate,
+            price: 0,
+            visitTotal: existing.visit_used + existing.visit_left,
+            visitUsed: existing.visit_used,
+            soldById: req.user.id,
+            imported: true,
+          },
+        })
+      }
+      return { user, sub }
     })
-    await logActivity({ type: "CUSTOMER_ADDED", actorId: req.user.id, customerId: user.id })
-    res.status(201).json({ ...customerOut(user), temporary_password: password })
+    await logActivity({
+      type: "CUSTOMER_ADDED",
+      actorId: req.user.id,
+      customerId: user.id,
+      data: sub ? { existing: true, plan: plan.name, visitUsed: sub.visitUsed, visitTotal: sub.visitTotal, endDate: sub.endDate.toISOString() } : {},
+    })
+    res.status(201).json({
+      ...customerOut(user),
+      temporary_password: password,
+      ...(sub ? { abonement: subscriptionOut(sub, { showPrice: true }) } : {}),
+    })
   },
 )
 

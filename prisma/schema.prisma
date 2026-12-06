@@ -91,6 +91,7 @@ model Subscription {
   visitUsed  Int                @default(0)
   status     SubscriptionStatus @default(ACTIVE)
   soldById   String
+  imported   Boolean            @default(false) // true: tizim ishga tushishidan oldin zalda bor mijozning abonementi (ega qo'lda kiritgan). Daromad va sotuv hisobotiga kirmaydi
   createdAt  DateTime           @default(now())
 
   user   User    @relation("CustomerSubscriptions", fields: [userId], references: [id], onDelete: Restrict)
@@ -186,4 +187,4 @@ model PhoneVerification {
 
   @@index([userId, createdAt])
   @@index([createdAt])
-} 
+}
