@@ -43,7 +43,7 @@ async function issueTokens(res, user, req) {
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 20, // bir IP dan 15 daqiqada 20 urinish
+  limit: 60, // bir IP dan 15 daqiqada 60 urinish
   standardHeaders: true,
   legacyHeaders: false,
   handler: (_req, _res, next) => next(new AppError(429, "RATE_LIMIT", "Urinishlar juda ko'p. Birozdan keyin urinib ko'ring.")),
