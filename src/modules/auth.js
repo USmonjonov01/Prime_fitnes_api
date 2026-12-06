@@ -73,26 +73,29 @@ router.post(
       throw new AppError(429, "ACCOUNT_LOCKED", "Juda ko'p noto'g'ri urinish. 15 daqiqadan keyin urinib ko'ring.")
     }
 
+    // Urinish parol tekshirilishidan OLDIN bazada sanaladi: parallel yuborilgan so'rovlar ham hisobga kiradi
+    const lockData = () => ({ failedLogins: 0, lockedUntil: new Date(Date.now() + LOCK_MIN * 60 * 1000) })
+    let attempts = 0
+    if (user) {
+      const counted = await prisma.user.update({ where: { id: user.id }, data: { failedLogins: { increment: 1 } }, select: { failedLogins: true } })
+      attempts = counted.failedLogins
+      if (attempts > MAX_FAILED) {
+        await prisma.user.update({ where: { id: user.id }, data: lockData() })
+        throw new AppError(429, "ACCOUNT_LOCKED", "Juda ko'p noto'g'ri urinish. 15 daqiqadan keyin urinib ko'ring.")
+      }
+    }
+
     const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH)
     if (!user || !ok) {
-      if (user) {
-        const failed = user.failedLogins + 1
-        await prisma.user.update({
-          where: { id: user.id },
-          data: failed >= MAX_FAILED
-            ? { failedLogins: 0, lockedUntil: new Date(Date.now() + LOCK_MIN * 60 * 1000) }
-            : { failedLogins: failed },
-        })
-      }
+      if (user && attempts >= MAX_FAILED) await prisma.user.update({ where: { id: user.id }, data: lockData() })
       throw unauthorized("Login yoki parol noto'g'ri", "INVALID_CREDENTIALS")
     }
+    // Parol to'g'ri: hisoblagich tozalanadi
+    await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } })
 
     // Parol to'g'ri bo'lgandan keyingina holat aytiladi (begona odam hisob borligini bilib olmasin)
     if (user.status !== "ACTIVE") throw forbidden("Hisobingiz faol emas. Administratorga murojaat qiling.", "ACCOUNT_INACTIVE")
 
-    if (user.failedLogins || user.lockedUntil) {
-      await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } })
-    }
     // Mini ilovada parol bilan kirildi: parol ham, Telegram imzosi ham to'g'ri. Endi keyingi safar parolsiz kiradi.
     // Raqam tasdiqlanmaydi (u faqat botda kontakt yuborilganda tasdiqlanadi). Telegram akkaunt boshqa foydalanuvchiga bog'langan bo'lsa tegilmaydi.
     if (init_data && env.TELEGRAM_BOT_TOKEN && !user.telegramId) {
