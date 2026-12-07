@@ -45,6 +45,7 @@ model User {
   phoneVerifiedAt    DateTime? // raqam SMS kod bilan tasdiqlangan vaqt. null: tasdiqlanmagan (hech narsa bloklanmaydi, faqat belgi)
   failedLogins       Int        @default(0)
   lockedUntil        DateTime?
+  tempPasswordExpiresAt DateTime? // vaqtinchalik parol muddati; null: muddat yo'q yoki parol almashtirilgan
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
 
