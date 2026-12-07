@@ -15,6 +15,8 @@ const router = Router()
 router.use(authenticate, staffOnly)
 
 export const tempPassword = () => String(crypto.randomInt(100000, 1000000)) // 6 raqam, bir marta ko'rsatiladi
+export const TEMP_PASSWORD_HOURS = 24
+export const tempExpiry = () => new Date(Date.now() + TEMP_PASSWORD_HOURS * 3600 * 1000)
 
 export const phoneField = z.string().trim().transform((v, ctx) => {
   const p = normalizePhone(v)
@@ -93,7 +95,7 @@ router.post(
         create: { name: "customer_code", value: 1 },
       })
       const user = await tx.user.create({
-        data: { role: "CUSTOMER", fullName: full_name, phone: phone_number, code: String(counter.value).padStart(3, "0"), passwordHash, mustChangePassword: true },
+        data: { role: "CUSTOMER", fullName: full_name, phone: phone_number, code: String(counter.value).padStart(3, "0"), passwordHash, mustChangePassword: true, tempPasswordExpiresAt: tempExpiry() },
       })
       let sub = null
       if (existing) {
@@ -162,7 +164,7 @@ router.post("/:id/reset-password", validate({ params: idParams }), async (req, r
   const password = tempPassword()
   await prisma.user.update({
     where: { id: found.id },
-    data: { passwordHash: await hashPassword(password), mustChangePassword: true, failedLogins: 0, lockedUntil: null, telegramId: null, telegramLinkedAt: null },
+    data: { passwordHash: await hashPassword(password), mustChangePassword: true, tempPasswordExpiresAt: tempExpiry(), failedLogins: 0, lockedUntil: null, telegramId: null, telegramLinkedAt: null },
   })
   await prisma.refreshToken.updateMany({ where: { userId: found.id, revokedAt: null }, data: { revokedAt: new Date() } })
   res.json({ temporary_password: password })

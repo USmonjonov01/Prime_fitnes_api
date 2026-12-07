@@ -6,7 +6,7 @@ import { validate } from "../middleware/validate.js"
 import { conflict, forbidden, notFound } from "../utils/errors.js"
 import { customerOut } from "../utils/serialize.js"
 import { hashPassword } from "./auth.js"
-import { phoneField, tempPassword } from "./customers.js"
+import { phoneField, tempPassword, tempExpiry } from "./customers.js"
 
 // Xodim hisoblarini faqat zal egasi boshqaradi (Login sahifasida shunday yozilgan)
 const router = Router()
@@ -26,7 +26,7 @@ router.post(
     if (await prisma.user.findUnique({ where: { phone: phone_number } })) throw conflict("Bu telefon raqami bilan hisob bor")
     const password = tempPassword()
     const user = await prisma.user.create({
-      data: { role: "STAFF", fullName: full_name, phone: phone_number, passwordHash: await hashPassword(password), mustChangePassword: true },
+      data: { role: "STAFF", fullName: full_name, phone: phone_number, passwordHash: await hashPassword(password), mustChangePassword: true, tempPasswordExpiresAt: tempExpiry() },
     })
     res.status(201).json({ ...customerOut(user), temporary_password: password })
   },
@@ -48,7 +48,7 @@ router.post("/:id/reset-password", validate({ params: idParams }), async (req, r
   if (!found) throw notFound("Xodim topilmadi")
   if (found.id === req.user.id) throw forbidden()
   const password = tempPassword()
-  await prisma.user.update({ where: { id: found.id }, data: { passwordHash: await hashPassword(password), mustChangePassword: true, failedLogins: 0, lockedUntil: null, telegramId: null, telegramLinkedAt: null } })
+  await prisma.user.update({ where: { id: found.id }, data: { passwordHash: await hashPassword(password), mustChangePassword: true, tempPasswordExpiresAt: tempExpiry(), failedLogins: 0, lockedUntil: null, telegramId: null, telegramLinkedAt: null } })
   await prisma.refreshToken.updateMany({ where: { userId: found.id, revokedAt: null }, data: { revokedAt: new Date() } })
   res.json({ temporary_password: password })
 })

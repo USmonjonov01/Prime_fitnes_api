@@ -210,7 +210,7 @@ router.post(
 
     const updated = await prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash: await hashPassword(new_password), mustChangePassword: false },
+      data: { passwordHash: await hashPassword(new_password), mustChangePassword: false, tempPasswordExpiresAt: null },
     })
     await prisma.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } })
     res.json(await issueTokens(res, updated, req))
