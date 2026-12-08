@@ -170,4 +170,73 @@ router.post("/:id/reset-password", validate({ params: idParams }), async (req, r
   res.json({ temporary_password: password })
 })
 
+/* PATCH /customers/:id: ism va telefonni tahrirlash. Kod (code) o'zgarmaydi.
+   Telefon o'zgarsa: yangi raqam band emasligi tekshiriladi, "raqam tasdiqlangan" belgisi va Telegram bog'lanishi olib tashlanadi
+   (ular eski raqamga tegishli edi), mijozning sessiyalari bekor qilinadi. */
+const editSchema = z
+  .object({ full_name: z.string().trim().min(2).max(80).optional(), phone_number: phoneField.optional() })
+  .refine((b) => b.full_name !== undefined || b.phone_number !== undefined, { message: "O'zgartirish uchun ma'lumot yuborilmadi" })
+
+router.patch("/:id", validate({ params: idParams, body: editSchema }), async (req, res) => {
+  const found = await prisma.user.findFirst({ where: { id: req.valid.params.id, role: "CUSTOMER" } })
+  if (!found) throw notFound("Mijoz topilmadi")
+  const { full_name, phone_number } = req.valid.body
+
+  const data = {}
+  const changes = {}
+  if (full_name !== undefined && full_name !== found.fullName) {
+    data.fullName = full_name
+    changes.fullName = { from: found.fullName, to: full_name }
+  }
+  const phoneChanged = phone_number !== undefined && phone_number !== found.phone
+  if (phoneChanged) {
+    if (await prisma.user.findUnique({ where: { phone: phone_number } })) throw conflict("Bu telefon raqami bilan mijoz bor")
+    Object.assign(data, { phone: phone_number, phoneVerifiedAt: null, telegramId: null, telegramLinkedAt: null })
+    changes.phone = { from: found.phone, to: phone_number }
+  }
+  if (!Object.keys(data).length) return res.json(customerOut(found)) // o'zgarish yo'q
+
+  let user
+  try {
+    user = await prisma.user.update({ where: { id: found.id }, data })
+  } catch (e) {
+    if (e?.code === "P2002") throw conflict("Bu telefon raqami bilan mijoz bor") // ikki so'rov bir vaqtda kelgan holat
+    throw e
+  }
+  if (phoneChanged) {
+    await prisma.refreshToken.updateMany({ where: { userId: found.id, revokedAt: null }, data: { revokedAt: new Date() } })
+  }
+  await logActivity({ type: "CUSTOMER_UPDATED", actorId: req.user.id, customerId: user.id, data: changes })
+  res.json(customerOut(user))
+})
+
+/* DELETE /customers/:id: faqat ega, faqat tarixi yo'q mijoz (xato kiritilgan). Abonement yoki tashrifi bor mijozni o'chirib bo'lmaydi:
+   daromad hisobotlari buziladi, bunday mijoz bloklanadi. Faoliyat yozuvlari (Activity) o'chmaydi: mijozga bog'lanishi uzilib, saqlanadi. */
+router.delete("/:id", validate({ params: idParams }), async (req, res) => {
+  if (req.user.role !== "OWNER") throw forbidden("Mijozni faqat zal egasi o'chira oladi")
+  const found = await prisma.user.findFirst({ where: { id: req.valid.params.id, role: "CUSTOMER" } })
+  if (!found) throw notFound("Mijoz topilmadi")
+
+  const HAS_HISTORY = "Abonementi yoki tashrifi bor mijozni o'chirib bo'lmaydi. Uni bloklang."
+  try {
+    await prisma.$transaction(async (tx) => {
+      const [subs, visits] = await Promise.all([
+        tx.subscription.count({ where: { userId: found.id } }),
+        tx.visit.count({ where: { userId: found.id } }),
+      ])
+      if (subs || visits) throw conflict(HAS_HISTORY)
+      await tx.refreshToken.deleteMany({ where: { userId: found.id } })
+      await tx.phoneVerification.deleteMany({ where: { userId: found.id } })
+      await tx.activity.updateMany({ where: { customerId: found.id }, data: { customerId: null } })
+      await tx.activity.updateMany({ where: { actorId: found.id }, data: { actorId: null } })
+      await tx.user.delete({ where: { id: found.id } })
+    })
+  } catch (e) {
+    if (e?.code === "P2003") throw conflict(HAS_HISTORY) // tekshiruvdan keyin abonement qo'shilib qolgan holat
+    throw e
+  }
+  await logActivity({ type: "CUSTOMER_DELETED", actorId: req.user.id, customerId: null, data: { fullName: found.fullName, code: found.code, phone: found.phone } })
+  res.status(204).end()
+})
+
 export default router
