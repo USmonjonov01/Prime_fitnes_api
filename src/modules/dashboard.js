@@ -33,7 +33,7 @@ router.get("/admin", async (req, res) => {
   if (isOwner) {
     const from = startOfMonth(now, 5)
     const [sales, expenses] = await Promise.all([
-      prisma.subscription.findMany({ where: { createdAt: { gte: from }, imported: false }, select: { createdAt: true, price: true } }),
+      prisma.subscription.findMany({ where: { createdAt: { gte: from }, imported: false, gifted: false }, select: { createdAt: true, price: true } }),
       prisma.expense.findMany({ where: { date: { gte: from } }, select: { date: true, amount: true } }),
     ])
     stats.incomeToday = sales.filter((s) => s.createdAt >= today).reduce((sum, s) => sum + s.price, 0)

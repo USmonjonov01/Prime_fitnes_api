@@ -5,9 +5,11 @@ import { authenticate, customerOnly } from "../middleware/auth.js"
 import { daysLeftOf, stateOf } from "../utils/subscription.js"
 import { QR_TTL_SEC, createCheckinToken } from "../utils/checkinToken.js"
 import { dateOf, timeOf } from "../utils/uz.js"
+import gifts from "./gifts.js"
 
 const router = Router()
 router.use(authenticate, customerOnly)
+router.use("/gifts", gifts) // mijozdan mijozga hadiya: GET /me/gifts, GET /me/gifts/lookup, POST /me/gifts
 
 /* GET /me/dashboard -> frontend clients/Dashboard `data` shakli: { abonement, history }
    Mijoz faqat o'zini ko'radi: id tokendan olinadi, URL dan emas, shuning uchun boshqa mijozning ma'lumotini so'rab bo'lmaydi. */

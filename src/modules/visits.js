@@ -79,8 +79,8 @@ router.post("/check-in", validate({ body }), async (req, res) => {
   }
 
   const visitsLeft = visitsLeftOf(usable) - 1
-  await logActivity({ type: "CHECK_IN", actorId: req.user.id, customerId: client.id, data: { visitsLeft, method } })
-  res.status(201).json({ client: info, visitsLeft, method })
+  await logActivity({ type: "CHECK_IN", actorId: req.user.id, customerId: client.id, data: { visitsLeft, method, ...(usable.gifted ? { gifted: true } : {}) } })
+  res.status(201).json({ client: info, visitsLeft, method, gifted: usable.gifted })
 })
 
 export default router
