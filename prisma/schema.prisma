@@ -58,6 +58,8 @@ model User {
   activitiesBy  Activity[]     @relation("ActivityActor")
   activitiesAbout Activity[]   @relation("ActivityCustomer")
   phoneVerifications PhoneVerification[]
+  giftsGiven    Gift[]         @relation("GiftFrom")
+  giftsReceived Gift[]         @relation("GiftTo")
 
   @@index([role, status])
 }
@@ -93,12 +95,15 @@ model Subscription {
   status     SubscriptionStatus @default(ACTIVE)
   soldById   String
   imported   Boolean            @default(false) // true: tizim ishga tushishidan oldin zalda bor mijozning abonementi (ega qo'lda kiritgan). Daromad va sotuv hisobotiga kirmaydi
+  gifted     Boolean            @default(false) // true: boshqa mijoz hadiya qilgan bir kunlik abonement (narxi 0). Daromad va sotuv hisobotiga kirmaydi
   createdAt  DateTime           @default(now())
 
   user   User    @relation("CustomerSubscriptions", fields: [userId], references: [id], onDelete: Restrict)
   plan   Plan    @relation(fields: [planId], references: [id])
   soldBy User    @relation("SoldBy", fields: [soldById], references: [id])
   visits Visit[]
+  giftsFrom    Gift[] @relation("GiftSourceSub")
+  giftReceived Gift?  @relation("GiftReceivedSub")
 
   @@index([userId])
   @@index([createdAt])
@@ -187,5 +192,26 @@ model PhoneVerification {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+// Mijozdan mijozga hadiya: A o'z abonementidan 1 tashrifni B ga beradi (B ga narxi 0 bir kunlik abonement yaratiladi).
+// dayKey (Toshkent vaqti bilan) kuniga 3 ta cheklovni sanash uchun. Hadiya qatori o'chirilmaydi: tarix saqlanadi.
+model Gift {
+  id                 String   @id @default(cuid())
+  fromUserId         String
+  toUserId           String
+  fromSubscriptionId String // tashrifi ayirilgan abonement
+  toSubscriptionId   String   @unique // B ga yaratilgan abonement
+  dayKey             String   @db.VarChar(10) // "2026-12-10"
+  createdAt          DateTime @default(now())
+
+  from             User         @relation("GiftFrom", fields: [fromUserId], references: [id], onDelete: Restrict)
+  to               User         @relation("GiftTo", fields: [toUserId], references: [id], onDelete: Restrict)
+  fromSubscription Subscription @relation("GiftSourceSub", fields: [fromSubscriptionId], references: [id], onDelete: Restrict)
+  toSubscription   Subscription @relation("GiftReceivedSub", fields: [toSubscriptionId], references: [id], onDelete: Restrict)
+
+  @@index([fromUserId, dayKey])
+  @@index([toUserId, dayKey])
   @@index([createdAt])
 }

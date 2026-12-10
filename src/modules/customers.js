@@ -9,7 +9,7 @@ import { normalizePhone } from "../utils/phone.js"
 import { customerOut, statusOut, subscriptionOut } from "../utils/serialize.js"
 import { logActivity } from "../utils/activity.js"
 import { hashPassword } from "./auth.js"
-import { DAY_MS } from "../utils/time.js"
+import { DAY_MS, dayKey } from "../utils/time.js"
 
 const router = Router()
 router.use(authenticate, staffOnly)
@@ -28,8 +28,9 @@ const idParams = z.object({ id: z.string().min(1) })
 const STATUSES = { active: "ACTIVE", inactive: "INACTIVE", frozen: "FROZEN", blocked: "BLOCKED" }
 
 // Bitta mijoz qatori: frontend Customers sahifasi kutgan ma'lumot (abonementlar + tashrif xulosasi)
-const row = (u, counts, showPrice) => ({
+const row = (u, counts, showPrice, gifts) => ({
   customer: customerOut(u),
+  gifts_today: gifts?.get(u.id) ?? { given: 0, received: 0 }, // bugungi hadiyalar: ro'yxatda belgi chiqadi
   abonements: u.subscriptions.map((s) => subscriptionOut(s, { showPrice })),
   visits_total: counts.get(u.id)?.count ?? 0,
   last_visit_at: u.visits[0]?.createdAt ?? null,
@@ -46,19 +47,33 @@ async function visitCounts(userIds) {
   return new Map(groups.map((g) => [g.userId, { count: g._count._all }]))
 }
 
+// Bugun kim nechta hadiya qilgan/olgan (Toshkent kuni bo'yicha)
+async function giftCounts() {
+  const day = dayKey()
+  const [given, received] = await Promise.all([
+    prisma.gift.groupBy({ by: ["fromUserId"], where: { dayKey: day }, _count: { _all: true } }),
+    prisma.gift.groupBy({ by: ["toUserId"], where: { dayKey: day }, _count: { _all: true } }),
+  ])
+  const map = new Map()
+  given.forEach((g) => map.set(g.fromUserId, { given: g._count._all, received: 0 }))
+  received.forEach((g) => map.set(g.toUserId, { given: map.get(g.toUserId)?.given ?? 0, received: g._count._all }))
+  return map
+}
+
 /* GET /customers: hamma mijozlar (N+1 yo'q: 3 ta so'rov). Mijozlar yuzlab bo'lsa keyin sahifalash qo'shiladi. */
 router.get("/", async (req, res) => {
-  const [users, counts] = await Promise.all([
+  const [users, counts, gifts] = await Promise.all([
     prisma.user.findMany({ where: { role: "CUSTOMER" }, include, orderBy: { createdAt: "desc" } }),
     visitCounts(),
+    giftCounts(),
   ])
-  res.json(users.map((u) => row(u, counts, req.user.role === "OWNER")))
+  res.json(users.map((u) => row(u, counts, req.user.role === "OWNER", gifts)))
 })
 
 router.get("/:id", validate({ params: idParams }), async (req, res) => {
   const u = await prisma.user.findFirst({ where: { id: req.valid.params.id, role: "CUSTOMER" }, include })
   if (!u) throw notFound("Mijoz topilmadi")
-  res.json(row(u, await visitCounts([u.id]), req.user.role === "OWNER"))
+  res.json(row(u, await visitCounts([u.id]), req.user.role === "OWNER", await giftCounts()))
 })
 
 // Avvaldan zalda bor mijoz: ega hozirgi abonement holatini qo'lda kiritadi (necha marta kelgan, necha marta qoldi, necha kun qoldi)

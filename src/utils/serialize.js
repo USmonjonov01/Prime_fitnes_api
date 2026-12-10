@@ -32,5 +32,6 @@ export const subscriptionOut = (s, { showPrice }) => ({
   visit_used: s.visitUsed,
   status: s.status === "CANCELLED" ? "cancelled" : "active",
   created_at: s.createdAt,
+  gifted: Boolean(s.gifted),
   ...(showPrice ? { price: s.price } : {}),
 })
