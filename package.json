@@ -17,7 +17,9 @@
     "postinstall": "prisma generate",
     "telegram:setup": "node scripts/telegram-setup.js",
     "telegram:info": "node scripts/telegram-info.js",
-    "test": "node --test"
+    "postinstall": "prisma generate || true",
+    "start": "prisma generate && node src/server.js",
+    "test": "node --test",
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
