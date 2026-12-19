@@ -9,6 +9,10 @@ COPY prisma ./prisma
 RUN npm ci
 
 COPY . .
+# Prisma client build paytida yaratiladi: ishga tushganda qayta yaratilmaydi (256 MB li mashinada xotira tejaladi)
+RUN npx prisma generate
 
 ENV NODE_ENV=production
-CMD ["npm", "start"]
+ENV PORT=8080
+EXPOSE 8080
+CMD ["node", "src/server.js"]
