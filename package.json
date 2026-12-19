@@ -8,18 +8,16 @@
   },
   "scripts": {
     "dev": "node --watch src/server.js",
-    "start": "node src/server.js",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "node prisma/seed.js",
     "db:studio": "prisma studio",
-    "postinstall": "prisma generate",
     "telegram:setup": "node scripts/telegram-setup.js",
     "telegram:info": "node scripts/telegram-info.js",
     "postinstall": "prisma generate || true",
     "start": "prisma generate && node src/server.js",
-    "test": "node --test",
+    "test": "node --test"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
