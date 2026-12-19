@@ -3,7 +3,7 @@ import helmet from "helmet"
 import cors from "cors"
 import cookieParser from "cookie-parser"
 import rateLimit from "express-rate-limit"
-import { corsOrigins } from "./config.js"
+import { corsOrigins, env } from "./config.js"
 import { errorHandler, notFoundHandler } from "./middleware/error.js"
 import { prisma } from "./db.js"
 import auth from "./modules/auth.js"
@@ -36,7 +36,7 @@ app.use(rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: true, lega
 
 app.get("/health", async (_req, res) => {
   await prisma.$queryRaw`SELECT 1`
-  res.json({ ok: true })
+  res.json({ ok: true, instance: env.INSTANCE_NAME })
 })
 
 app.use("/api/auth", auth)

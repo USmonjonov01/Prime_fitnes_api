@@ -4,6 +4,7 @@ import { z } from "zod"
 const schema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().default(4000),
+  INSTANCE_NAME: z.string().default("local"), // fly / render / snapdeploy: /health shu nomni qaytaradi
   DATABASE_URL: z.string().min(1),
   DIRECT_URL: z.string().min(1),
   JWT_ACCESS_SECRET: z.string().min(32, "JWT_ACCESS_SECRET kamida 32 belgi bo'lsin"),
