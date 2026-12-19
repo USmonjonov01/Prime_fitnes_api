@@ -22,7 +22,18 @@ import telegram from "./modules/telegram.js"
 
 export const app = express()
 
-app.set("trust proxy", 3) // Render/Railway/Fly proxy orqasida: rate limit haqiqiy IP bo'yicha ishlaydi
+if (process.env.FLY_APP_NAME) {
+  // Fly.io: haqiqiy mijoz IP sini Fly proxy o'zi "Fly-Client-IP" ga yozadi (mijoz uni soxtalashtira olmaydi).
+  // Mijoz yuborgan X-Forwarded-For ga ishonilmaydi: u shu sarlavha bilan almashtiriladi.
+  app.set("trust proxy", 1)
+  app.use((req, _res, next) => {
+    const ip = req.headers["fly-client-ip"]
+    if (typeof ip === "string" && ip) req.headers["x-forwarded-for"] = ip
+    next()
+  })
+} else {
+  app.set("trust proxy", 3) // Render/Railway proxy orqasida: rate limit haqiqiy IP bo'yicha ishlaydi
+}
 app.disable("x-powered-by")
 app.use(helmet())
 app.use(cors({
