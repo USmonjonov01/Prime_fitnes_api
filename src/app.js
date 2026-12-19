@@ -1,4 +1,6 @@
 import express from "express"
+import net from "node:net"
+import { safeEqual } from "./utils/telegram.js"
 import helmet from "helmet"
 import cors from "cors"
 import cookieParser from "cookie-parser"
@@ -23,12 +25,18 @@ import telegram from "./modules/telegram.js"
 export const app = express()
 
 if (process.env.FLY_APP_NAME) {
-  // Fly.io: haqiqiy mijoz IP sini Fly proxy o'zi "Fly-Client-IP" ga yozadi (mijoz uni soxtalashtira olmaydi).
-  // Mijoz yuborgan X-Forwarded-For ga ishonilmaydi: u shu sarlavha bilan almashtiriladi.
+  // Fly.io: to'g'ridan-to'g'ri kelgan so'rovda haqiqiy IP "Fly-Client-IP" da (Fly o'zi yozadi, mijoz soxtalashtira olmaydi).
+  // Vercel proksi orqali kelsa, Fly-Client-IP Vercel serverining IP si bo'ladi. Shuning uchun proksi haqiqiy IP ni
+  // "x-pf-client-ip" da, umumiy maxfiy kalitni "x-pf-proxy-secret" da yuboradi. Kalit mos bo'lsagina o'sha IP ga ishonamiz.
   app.set("trust proxy", 1)
   app.use((req, _res, next) => {
-    const ip = req.headers["fly-client-ip"]
-    if (typeof ip === "string" && ip) req.headers["x-forwarded-for"] = ip
+    const secret = process.env.PROXY_SHARED_SECRET
+    const flyIp = req.headers["fly-client-ip"]
+    const given = req.headers["x-pf-proxy-secret"]
+    const real = req.headers["x-pf-client-ip"]
+    let ip = typeof flyIp === "string" && flyIp ? flyIp : null
+    if (secret && typeof given === "string" && typeof real === "string" && safeEqual(given, secret) && net.isIP(real.trim())) ip = real.trim()
+    if (ip) req.headers["x-forwarded-for"] = ip
     next()
   })
 } else {
