@@ -190,7 +190,7 @@ router.get("/me", authenticateLoose, (req, res) => res.json({ user: authUser(req
 /* ------------------------------ POST /auth/change-password ------------------------------ */
 // Vaqtinchalik parol bilan kirgan (must_change_password) foydalanuvchi eski parolni qayta yozmaydi: hozirgina kirgan.
 // Qolgan hollarda currentPassword shart. Parol almashganda boshqa qurilmalardagi sessiyalar yopiladi.
-export const MIN_PASSWORD = 6
+export const MIN_PASSWORD = 8
 router.post(
   "/change-password",
   authenticateLoose,

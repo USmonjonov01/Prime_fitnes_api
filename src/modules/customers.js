@@ -14,7 +14,8 @@ import { DAY_MS, dayKey } from "../utils/time.js"
 const router = Router()
 router.use(authenticate, staffOnly)
 
-export const tempPassword = () => String(crypto.randomInt(100000, 1000000)) // 6 raqam, bir marta ko'rsatiladi
+const TEMP_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789" // 0/O, 1/I/L kabi chalkash belgilarsiz
+export const tempPassword = () => Array.from({ length: 8 }, () => TEMP_ALPHABET[crypto.randomInt(TEMP_ALPHABET.length)]).join("") // 8 belgi, bir marta ko'rsatiladi
 export const TEMP_PASSWORD_HOURS = 24
 export const tempExpiry = () => new Date(Date.now() + TEMP_PASSWORD_HOURS * 3600 * 1000)
 
